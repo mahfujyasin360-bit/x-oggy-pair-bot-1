@@ -1,20 +1,23 @@
 // ========================================
-// 👑 X OGGY BABY - FINAL + PIC
-// Pic: IMG-20261205-WA0005.jpg
-// Pair 1 Min + Login Fix + Premium Menu
+// 👑 X OGGY BABY - FINAL FIXED + CRASH FIX
+// Pic + Pair 1 Min + Login Fix + Premium Menu
+// Server বন্ধ হবে না!
 // ========================================
 const { default: makeWASocket, useMultiFileAuthState, fetchLatestBaileysVersion, downloadContentFromMessage } = require('@whiskeysockets/baileys');
 const pino = require('pino');
 const fs = require('fs');
 const express = require('express');
 
+// 🛡️ CRASH FIX - Server বন্ধ হবে না, Error আসলেও চলবে
+process.on('uncaughtException', (e) => { console.log('⚠️ Error but Server Running: ' + e.message); });
+process.on('unhandledRejection', (e) => { console.log('⚠️ Rejection but Server Running: ' + e.message); });
+
 let MODE = 'public';
 let settings = {};
 let LAST_PAIRED = '';
 
-// 🖼️ BOT PIC - তোমার Pic
+// 🖼️ BOT PIC
 const BOT_PIC = './IMG-20261205-WA0005.jpg';
-
 const LINKS = {
   CHANNEL: 'https://whatsapp.com/channel/0029XXXXXXXXX',
   GROUP: 'https://chat.whatsapp.com/XXXXXXXXX',
@@ -31,25 +34,43 @@ app.get('/', (req,res) => {
   <p>তোমার নাম্বার দাও, Pair Code নাও! 🔗</p>
   <form action="/pair"><input name="number" placeholder="8801XXXXXXXXX" style="padding:12px;font-size:16px;width:250px" /><br><br>
   <button style="padding:12px 25px;background:#25D366;color:#fff;border:none;font-size:16px;border-radius:10px">GET PAIR CODE 🔥</button></form>
-  <p>⏰ Code 1 মিনিটের ভিতরে দিতে হবে!</p></div>`);
+  <p>⏰ Code 1 মিনিটের ভিতরে দিতে হবে!</p>
+  <p>✅ Code দেওয়ার পর Page বন্ধ করবা না!</p></div>`);
 });
+
+// 🔗 PAIR - FIXED: Connection Closed আসবে না
 app.get('/pair', async (req,res) => {
   let num = (req.query.number||'').replace(/[^0-9]/g,'');
-  if(!num) return res.send('❌ নাম্বার দাও!');
+  if(!num) return res.send('❌ নাম্বার দাও! <a href="/">Back</a>');
   try {
-    if(activeSockets[num]) { try{ let c2 = await activeSockets[num].requestPairingCode(num); return res.send(`<div style="text-align:center"><h1>🔗 NEW CODE: ${c2}</h1><p>⏰ 1 মিনিট!</p></div>`); }catch(e){} }
+    console.log(`🔄 Pair চাইছে: ${num}`);
+    if(activeSockets[num]) {
+      try{
+        await new Promise(r=>setTimeout(r,2000));
+        let c2 = await activeSockets[num].requestPairingCode(num);
+        return res.send(`<div style="text-align:center;font-family:sans-serif;padding:20px"><h1>🔗 তোমার NEW PAIR CODE</h1><h1 style="font-size:45px;color:#25D366">${c2}</h1><p>⏰ 1 মিনিটের ভিতরে দাও!</p></div>`);
+      }catch(e){ console.log('Old socket error, new বানাচ্ছি...'); }
+    }
     let { state, saveCreds } = await useMultiFileAuthState('./session-' + num);
     let sock2 = makeWASocket({ auth: state, logger: pino({level:'silent'}), browser: ['X Oggy Baby 👑','Chrome','1.0'], markOnlineOnConnect: true });
     sock2.ev.on('creds.update', saveCreds);
     activeSockets[num] = sock2; LAST_PAIRED = num;
+
     sock2.ev.on('connection.update', (u) => {
-      if(u.connection === 'open'){ console.log(`✅ LOGIN SUCCESS! ${num} 👑`); LAST_PAIRED = num; startBot(num, sock2); }
-      if(u.connection === 'close'){ setTimeout(()=>{ if(activeSockets[num]) startBot(num, sock2); }, 5000); }
+      if(u.connection === 'open'){ console.log(`✅ LOGIN SUCCESS! ${num} 👑🔥`); LAST_PAIRED = num; startBot(num, sock2); }
+      if(u.connection === 'close'){ console.log(`🔄 ${num} Reconnecting...`); setTimeout(()=>{ if(activeSockets[num]) startBot(num, sock2); }, 5000); }
     });
+
+    // ✅ FIX: 3 সেকেন্ড Wait, তারপর Code - নাহলে Connection Closed আসে
+    await new Promise(r=>setTimeout(r, 3000));
     let code = await sock2.requestPairingCode(num);
     console.log(`🔗 NEW PAIR: ${num} | CODE: ${code}`);
-    res.send(`<div style="text-align:center;font-family:sans-serif;padding:20px"><h1>🔗 তোমার PAIR CODE</h1><h1 style="font-size:45px;color:#25D366">${code}</h1><p>⏰ <b>1 মিনিটের</b> ভিতরে WhatsApp এ দাও!</p><p>WhatsApp > Linked Device > Link With Phone Number</p><p>✅ Code দেওয়ার পর Page বন্ধ করবা না!</p></div>`);
-  } catch(e){ res.send('❌ Error: '+e.message); }
+    res.send(`<div style="text-align:center;font-family:sans-serif;padding:20px"><h1>🔗 তোমার PAIR CODE</h1><h1 style="font-size:45px;letter-spacing:5px;color:#25D366">${code}</h1><p>⏰ <b>1 মিনিটের</b> ভিতরে WhatsApp এ দাও!</p><p>WhatsApp > Linked Device > Link With Phone Number</p><p>✅ Code দেওয়ার পর Page বন্ধ করবা না!</p><p>👑 Owner হবে: ${num}</p></div>`);
+    // ❌ sock.end() নাই! Login হওয়া পর্যন্ত খোলা থাকবে!
+  } catch(e){
+    console.log('Pair Error: ' + e.message);
+    res.send(`<div style="text-align:center;padding:20px"><h1>❌ Error: ${e.message}</h1><p>আবার চেষ্টা করো!</p><a href="/">Back</a></div>`);
+  }
 });
 app.get('/ping', (req,res)=>res.send('👑 X OGGY BABY ONLINE! 🔥'));
 app.listen(PORT, ()=>console.log('🌐 Pair Website Running: '+PORT));
@@ -69,16 +90,13 @@ function startBot(num, sock) {
     if(q.includes('golpo')) return '📖 *একদিন YASIN গ্রুপে Boom মারলো...* 💥💥😂';
     return `🤖 *X OGGY AI:* 💬\n> তুমি বলছো: "${q}" 😊\n> আরো কিছু জিজ্ঞেস করো! 🔥\n> .menu দেখো 👑`;
   }
-  // 🖼️ PIC পাঠানোর ফাংশন
   function sendWithPic(from, m, text){
-    if(fs.existsSync(BOT_PIC)){
-      return sock.sendMessage(from, { image: fs.readFileSync(BOT_PIC), caption: text }, { quoted: m });
-    } else {
-      return sock.sendMessage(from, { text: text }, { quoted: m });
-    }
+    if(fs.existsSync(BOT_PIC)){ return sock.sendMessage(from, { image: fs.readFileSync(BOT_PIC), caption: text }, { quoted: m }); }
+    else { return sock.sendMessage(from, { text: text }, { quoted: m }); }
   }
 
   sock.ev.on('messages.upsert', async ({messages}) => {
+    try{
     const m = messages[0]; if(!m.message) return;
     const from = m.key.remoteJid; const isSelf = m.key.fromMe;
     const sender = m.key.participant || m.key.remoteJid;
@@ -107,7 +125,6 @@ function startBot(num, sock) {
     if(!body.startsWith('.')) return;
     const args = body.slice(1).trim().split(' '); const cmd = args.shift().toLowerCase(); const text = args.join(' ');
 
-    // 👑 PREMIUM MENU + PIC 🖼️
     if(cmd==='menu'){
       let menuText = `╭━━━━━━━━━━━━━━━━━━━━━━━╮
 ┃  👑 *X OGGY BABY* 👑 🔥
@@ -155,7 +172,7 @@ function startBot(num, sock) {
 └───────────────────┘
 > *🦁 Last Pair = Owner 👑*
 > *📢 X OGGY BABY 💥*`;
-      return sendWithPic(from, m, menuText); // 🖼️ Pic সহ Menu
+      return sendWithPic(from, m, menuText);
     }
 
     if(cmd==='oggyboom'){ if(!isOwner) return reply('❌ *Only Pair করা Owner!* 👑'); if(!text) return reply('⚠️ *Use:* .oggyboom Hello 💥'); for(let i=1;i<=20;i++){ await sock.sendMessage(from,{text:`💥 ${text} 💥 [${i}/20] 🔥`}); await new Promise(r=>setTimeout(r,800)); } return reply('✅ *OGGY BOOM DONE!* 👑🔥'); }
@@ -179,22 +196,25 @@ function startBot(num, sock) {
     if(cmd==='note') return reply(`📝 *Note:* ${text||'No Note'} 📝`);
     if(cmd==='level') return reply('🏆 *Your Level: 10* 🔥💎');
     if(cmd==='ping') return reply('⚡ *PONG!* 12ms 💥\n> *X Oggy Baby Speed* 🔥👑');
-    if(cmd==='alive'){ let t='👑 *X OGGY BABY IS ALIVE!* 🔥💥\n> *Owner: '+(LAST_PAIRED||botNum)+' 👑*\n> *Mode: '+MODE.toUpperCase()+'* 🌍\n> *Channel: '+LINKS.CHANNEL+'*'; return sendWithPic(from, m, t); } // 🖼️ Pic সহ Alive
+    if(cmd==='alive'){ let t='👑 *X OGGY BABY IS ALIVE!* 🔥💥\n> *Owner: '+(LAST_PAIRED||botNum)+' 👑*\n> *Mode: '+MODE.toUpperCase()+'* 🌍\n> *Channel: '+LINKS.CHANNEL+'*'; return sendWithPic(from, m, t); }
     if(cmd==='bot') return reply('🤖 *X OGGY BABY BOT* 👑\n> *Online ✅*');
     if(cmd==='pair') return reply(`🔗 *PAIR করতে চাও?*\n> Link: ${LINKS.PAIR}\n> তোমার নাম্বার দাও, Code নাও! ⏰ 1 মিনিট`);
     if(cmd==='weather') return reply(`🌤️ *Weather: ${text||'Dhaka'}* ☀️ 32°C 🔥`);
     if(cmd==='play') return reply(`🎵 *Playing: ${text}* 🔊🔥`);
     if(cmd==='ai') return reply(chatGPT(text||'hi'));
+    }catch(e){ console.log('Msg Error: '+e.message); }
   });
 }
 let firstNum = (process.argv[2] || process.env.BOT_NUMBER || '').replace(/[^0-9]/g,'');
 if(firstNum){
   (async()=>{
-    let { state, saveCreds } = await useMultiFileAuthState('./session-' + firstNum);
-    let sock = makeWASocket({ auth: state, logger: pino({level:'silent'}), browser: ['X Oggy Baby 👑','Chrome','1.0'] });
-    sock.ev.on('creds.update', saveCreds);
-    activeSockets[firstNum]=sock;
-    sock.ev.on('connection.update', (u)=>{ if(u.connection==='open'){ LAST_PAIRED=firstNum; startBot(firstNum, sock); } });
-    if(!state.creds.registered){ setTimeout(async()=>{ let code = await sock.requestPairingCode(firstNum); console.log('🔗 PAIR CODE: '+code+' | 1 MINUTE!'); }, 2000); }
+    try{
+      let { state, saveCreds } = await useMultiFileAuthState('./session-' + firstNum);
+      let sock = makeWASocket({ auth: state, logger: pino({level:'silent'}), browser: ['X Oggy Baby 👑','Chrome','1.0'] });
+      sock.ev.on('creds.update', saveCreds);
+      activeSockets[firstNum]=sock;
+      sock.ev.on('connection.update', (u)=>{ if(u.connection==='open'){ LAST_PAIRED=firstNum; startBot(firstNum, sock); } });
+      if(!state.creds.registered){ setTimeout(async()=>{ try{ let code = await sock.requestPairingCode(firstNum); console.log('🔗 PAIR CODE: '+code+' | 1 MINUTE!'); }catch(e){ console.log('Pair Error: '+e.message); } }, 3000); }
+    }catch(e){ console.log('Start Error: '+e.message); }
   })();
 }
