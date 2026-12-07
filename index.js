@@ -5,7 +5,7 @@ const fs = require('fs');
 
 const BOT_NAME = "X Oggy Baby";
 const OWNER_NAME = "YASIN";
-const BOT_PIC = "https://i.ibb.co/6bKjG0R/oggy.jpg"; // <-- Tomar pic er link ekhane bosaba
+const BOT_PIC = "https://raw.githubusercontent.com/mahfujyasin360-bit/x-oggy-pair-bot-1/main/IMG-20261205-WA0005.jpg";
 const app = express();
 let sock; let isConnected = false;
 let settings = {}; let warns = {}; let notes = {}; let levels = {}; let chats = {}; let botMode = 'public';
