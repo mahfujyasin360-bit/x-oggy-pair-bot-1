@@ -1,15 +1,16 @@
 {
-  "name": "x-oggy-pair-bot",
+  "name": "x-oggy-pair-bot-1",
   "version": "1.0.0",
+  "description": "WhatsApp Pair Bot",
   "main": "index.js",
   "type": "commonjs",
   "scripts": {
     "start": "node index.js"
   },
   "dependencies": {
-    "@whiskeysockets/baileys": "^6.7.0",
-    "express": "^4.18.2",
-    "pino": "^9.6.0"
-    "qrcode-terminal": "^1.5.0"
+    "@whiskeysockets/baileys": "^6.7.18",
+    "express": "^4.19.2",
+    "pino": "^9.6.0",
+    "qrcode-terminal": "^0.12.0"
   }
 }
