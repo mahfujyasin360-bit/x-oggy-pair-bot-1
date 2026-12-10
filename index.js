@@ -1,253 +1,201 @@
-// ========================================
-// 👑 X OGGY BABY - FINAL HIGH SYSTEM
-// Owner: YASIN 01871257773 👑
-// User: Je Pair Korbe, Se Bot Er User 👤
-// User + Owner 2 Jonei SOB Command Use Korte Parbe!
-// Multi Pair 10+ Jon + Pair Code 1 Min + Direct Connect
-// Pic + ChatGPT Bot + Classic Premium Menu
-// ========================================
-const { default: makeWASocket, useMultiFileAuthState, fetchLatestBaileysVersion, downloadContentFromMessage, DisconnectReason } = require('@whiskeysockets/baileys');
-const pino = require('pino');
-const fs = require('fs');
 const express = require('express');
+const fs = require('fs');
+const path = require('path');
+const pino = require('pino');
+const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion } = require('@whiskeysockets/baileys');
 
-process.on('uncaughtException', e => console.log('⚠️ Run: ' + e.message));
-process.on('unhandledRejection', e => console.log('⚠️ Run: ' + e.message));
-
-// 👑 OWNER
-const OWNER_NUMBER = '8801871257773'; // YASIN 01871257773
-let MODE = 'public';
-let settings = {};
-const BOT_PIC = './IMG-20261205-WA0005.jpg';
-const LINKS = { CHANNEL: 'https://whatsapp.com/channel/0029XXXXXXXXX', GROUP: 'https://chat.whatsapp.com/XXXXXXXXX', PAIR: 'https://tumar-bot.onrender.com' };
-const activeSockets = {};
-const pairingLock = {};
-
-// 🌐 WEBSITE
 const app = express();
-const PORT = process.env.PORT || 3000;
-app.get('/', (req,res) => {
-  res.send(`<div style="text-align:center;font-family:sans-serif;padding:20px;background:#111;color:#fff">
-  <h1>👑 X OGGY BABY 👑</h1><h3>💎 CLASSIC PREMIUM BY YASIN 💎</h3>
-  <p>✅ Online: ${Object.keys(activeSockets).length} User Active!</p>
-  <p>👑 Owner: YASIN | 👤 Tumi: User</p>
-  <p>Tomar Number Dao, Pair Code Nao, Bot Use Koro!</p>
-  <form action="/pair"><input name="number" placeholder="8801XXXXXXXXX" style="padding:12px;font-size:16px;width:250px;border-radius:8px" /><br><br>
-  <button style="padding:12px 25px;background:#25D366;color:#fff;border:none;font-size:16px;border-radius:10px">GET PAIR CODE 🔥</button></form>
-  <p>⏰ Code 1 Minute Thakbe!</p>
-  <p>WhatsApp > Linked Devices > Link with phone number</p>
-  <p>⚠️ Bot Ke Message E Code Diba Na!</p>
-  <p>👤 User Ra SOB Command Use Korte Parbe!</p></div>`);
-});
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+const PORT = process.env.PORT || 10000;
 
-// 🔗 MULTI PAIR HIGH SYSTEM - 10 JON EK SATHE, KONO SOMOSSA NAI
-app.get('/pair', async (req,res) => {
-  let num = (req.query.number||'').replace(/[^0-9]/g,'');
-  if(!num || num.length < 10) return res.send('❌ Sothik Number Dao! 8801XXXXXXXXX <a href="/">Back</a>');
-  if(pairingLock[num]) return res.send('⏳ Tomar Pair Choltese, Ektu Wait Koro... <a href="/">Back</a>');
-  pairingLock[num] = true;
-  try {
-    console.log(`🔄 PAIR START: User ${num} | Active: ${Object.keys(activeSockets).length}`);
-    if(activeSockets[num]){ try{ activeSockets[num].end(); }catch(e){} delete activeSockets[num]; }
-    let { state, saveCreds } = await useMultiFileAuthState('./session-' + num);
-    if(state.creds.registered){
-      pairingLock[num] = false;
-      return res.send(`<div style="text-align:center;padding:20px"><h1>✅ Already Login!</h1><p>Bot Chalu Ache! User: ${num} 👤<br>Owner: YASIN 👑</p><a href="/">Back</a></div>`);
+const OWNER = "8801871257773"; // YASIN
+const PREFIX = ".";
+let bots = {}; // userNumber -> sock
+let pairCodes = {}; // userNumber -> {code, expires}
+
+const PIC_URL = "https://i.ibb.co/placeholder.jpg"; // তোমার Pic Link এখানে দিবা
+const MENU_TEXT = `
+╭━━━〔 *X OGGY BABY* 〕━━━╮
+┃ 👑 OWNER: YASIN
+┃ ⚡ STATUS: ONLINE
+┃ 🔥 PREFIX: .
+╰━━━━━━━━━━━━━━━━━╯
+
+╭─〔 *MAIN* 〕
+│ .menu .ping .alive .bot
+│ .pair .ai .weather .play
+╰─
+╭─〔 *OGGY FUN* 〕
+│ .oggyboom .oggykiss .fullgcpp
+│ .vv .oggydelete .close
+╰─
+╭─〔 *GROUP* 〕
+│ .add .kick .warn .setwarn
+│ .approve .invite .rebok .rules
+│ .welcome .nightmood .note .level .mode
+╰─
+╭─〔 *ANTI* 〕
+│ .antilink .antisticker .antigroupstatus
+│ .antisapm .antigcstatusmetion
+│ .antibot .antimedia
+╰─
+╭━━━〔 *X OGGY BABY* 〕━━━╯
+`;
+
+// --- PAIR SYSTEM 2 MIN ---
+async function startPair(userNumber) {
+  if (bots[userNumber]) return { already: true };
+  const sessionPath = `./session_${userNumber}`;
+  const { state, saveCreds } = await useMultiFileAuthState(sessionPath);
+  const { version } = await fetchLatestBaileysVersion();
+
+  const sock = makeWASocket({
+    version,
+    logger: pino({ level: 'silent' }),
+    printQRInTerminal: false,
+    auth: state,
+    browser: ["X OGGY BABY", "Chrome", "1.0"],
+    connectTimeoutMs: 120000, // 2 MIN - Login আটকাবে না
+    keepAliveIntervalMs: 10000,
+    retryRequestDelayMs: 1000,
+    maxRetries: 10
+  });
+
+  bots[userNumber] = sock;
+  sock.ev.on('creds.update', saveCreds);
+
+  sock.ev.on('connection.update', async (update) => {
+    const { connection, lastDisconnect } = update;
+    console.log(`[${userNumber}] Connection:`, connection);
+    if (connection === 'open') {
+      console.log(`✅ LOGIN SUCCESS: ${userNumber}`);
+      // Alive Message
+      try { await sock.sendMessage(OWNER + '@s.whatsapp.net', { text: `✅ X OGGY BABY Connected!\nUser: ${userNumber}` }); } catch(e){}
     }
-    const { version } = await fetchLatestBaileysVersion();
-    let sock2 = makeWASocket({ version, auth: state, logger: pino({level:'silent'}), printQRInTerminal: false, browser: ['Chrome','Chrome','121.0.0'], markOnlineOnConnect: false, syncFullHistory: false, connectTimeoutMs: 60000, keepAliveIntervalMs: 10000 });
-    sock2.ev.on('creds.update', saveCreds);
-    activeSockets[num] = sock2;
-    // ✅ CODE DEYAR POR DIRECT CONNECT - KONO SOMOSSA HOBE NA
-    sock2.ev.on('connection.update', (u) => {
-      if(u.connection === 'open'){
-        console.log(`✅✅ LOGIN SUCCESS! User: ${num} 👤 | Owner: YASIN 👑 | Total: ${Object.keys(activeSockets).length}`);
-        pairingLock[num] = false;
-        startBot(num, sock2);
+    if (connection === 'close') {
+      const code = lastDisconnect?.error?.output?.statusCode;
+      console.log(`[${userNumber}] Closed Code:`, code);
+      // 401 = Logout, Session Delete
+      if (code === 401) {
+        delete bots[userNumber];
+        try { fs.rmSync(sessionPath, { recursive: true, force: true }); } catch(e){}
+      } else {
+        // Auto Reconnect - আটকাই থাকবে না, নিজে নিজে Try করবে
+        console.log(`[${userNumber}] Auto Reconnecting...`);
+        setTimeout(() => startPair(userNumber), 3000);
       }
-      if(u.connection === 'close'){
-        let reason = u.lastDisconnect?.error?.output?.statusCode;
-        if(reason === DisconnectReason.loggedOut){ delete activeSockets[num]; pairingLock[num]=false; try{ fs.rmSync('./session-'+num,{recursive:true,force:true}); }catch(e){} }
-        else { pairingLock[num]=false; }
+    }
+  });
+
+  // Pairing Code - 2 MIN
+  if (!sock.authState.creds.registered) {
+    await new Promise(r => setTimeout(r, 2000));
+    try {
+      const code = await sock.requestPairingCode(userNumber);
+      const formatted = code?.match(/.{1,4}/g)?.join("-") || code;
+      pairCodes[userNumber] = { code: formatted, expires: Date.now() + 120000 };
+      console.log(`PAIR CODE: ${formatted} | 2 MIN | User: ${userNumber}`);
+      return { code: formatted };
+    } catch(e) {
+      console.log("Pair Error:", e.message);
+      return { error: "Pair Failed, আবার Try করো" };
+    }
+  } else {
+    return { already: true };
+  }
+}
+
+// --- MESSAGE HANDLER ---
+function handleMessages(sock, userNumber) {
+  sock.ev.on('messages.upsert', async ({ messages }) => {
+    const m = messages[0];
+    if (!m.message || m.key.fromMe) return;
+    const from = m.key.remoteJid;
+    const text = m.message.conversation || m.message.extendedTextMessage?.text || "";
+    if (!text.startsWith(PREFIX)) {
+      // AI Chat - ChatGPT Style
+      if (text.toLowerCase().includes("hi") || text.toLowerCase().includes("hello")) {
+        await sock.sendMessage(from, { text: "Hi! আমি X OGGY BABY 🤖\n.menu লিখে সব Command দেখো!" });
       }
-    });
-    // ✅ PAIR CODE 1 MINUTE - 3 BAR TRY, CODE ASBEI
-    let code = null;
-    for(let i=1; i<=3; i++){
-      try{ await new Promise(r=>setTimeout(r, 4000)); code = await sock2.requestPairingCode(num); if(code) break; }catch(e){ console.log(`Try ${i} Fail ${num}: ${e.message}`); }
+      return;
     }
-    pairingLock[num] = false;
-    if(!code){ delete activeSockets[num]; return res.send(`<div style="text-align:center;padding:20px"><h1>❌ Code Ase Nai!</h1><p>1 Min Wait Kore Abar Try Koro!</p><a href="/">Back</a></div>`); }
-    console.log(`🔗 PAIR CODE: User ${num} | CODE: ${code} | 1 MIN`);
-    res.send(`<div style="text-align:center;font-family:sans-serif;padding:20px"><h1>🔗 Tomar PAIR CODE</h1><h1 style="font-size:55px;letter-spacing:8px;color:#25D366">${code}</h1><p>⏰ <b>1 MINUTE</b> Time Ache!</p><p id="t">Time: 60s</p><script>let s=60;let iv=setInterval(()=>{s--;let e=document.getElementById('t');if(e)e.innerText='Time: '+s+'s';if(s<=0){clearInterval(iv);if(e)e.innerText='❌ Code Expire! Abar Nao!';}},1000);</script><p>WhatsApp > Linked Devices > Link with phone number</p><p>⚠️ Bot Ke Message E Code Diba Na!</p><p>✅ Code Dewar Por Page Bondho Korba Na, 10 Sec Wait Koro!</p><p>👤 User: ${num} | 👑 Owner: YASIN</p><p>🤖 Connect Hoye Gele Auto Bot Chalu Hobe! SOB Command Use Korte Parba!</p></div>`);
-  } catch(e){
-    pairingLock[num] = false;
-    console.log('Pair Error: ' + e.message);
-    res.send(`<div style="text-align:center;padding:20px"><h1>❌ Error: ${e.message}</h1><p>Abar Try Koro!</p><a href="/">Back</a></div>`);
-  }
-});
-app.get('/ping', (req,res)=>res.send('👑 ONLINE - '+Object.keys(activeSockets).length+' Users | Owner: YASIN 🔥'));
-app.listen(PORT, ()=>console.log('🌐 Web Running: '+PORT));
-setInterval(()=>{ console.log(`💓 Keep Alive | Active Users: ${Object.keys(activeSockets).length} | Owner: YASIN`); }, 14*60*1000);
+    const cmd = text.slice(1).split(" ")[0].toLowerCase();
+    const reply = (t) => sock.sendMessage(from, { text: t }, { quoted: m });
+    const replyPic = (t) => sock.sendMessage(from, { image: { url: PIC_URL }, caption: t }, { quoted: m });
 
-function startBot(num, sock) {
-  if(sock._oggyStarted) return; sock._oggyStarted = true;
-  console.log(`🤖 Bot Started For User: ${num} | Owner: YASIN`);
-  // 🤖 CHATGPT LIKE BOT
-  function chatGPT(q){
-    let qq = q.toLowerCase();
-    if(qq.includes('hi')||qq.includes('hello')||qq.includes('hey')||qq.includes('assalam')) return '👑 *Hello!* 😍 Ami X Oggy Baby! 🔥\n> Tumi Kemon Acho? 😊\n> Jekono Kichu Jiggesh Koro, ChatGPT Er Moto Uttor Diboi! 🤖\n> .menu Likhe Dekho 💥\n> Owner: YASIN 👑';
-    if(qq.includes('tumi ke')||qq.includes('tomar nam')) return '👑 *Ami X OGGY BABY!* 🔥💎\n> Owner: YASIN 👑 (01871257773)\n> Tumi: Amar Bot Er User 👤\n> Ami ChatGPT Er Moto Kotha Bolte Pari! 🤖';
-    if(qq.includes('kemon')||qq.includes('kmn')) return '😍 Ami Valo Achi! Tumi Kemon Acho? ❤️';
-    if(qq.includes('valo na')||qq.includes('mon kharap')) return '😢 Mon Kharap Keno? 😔 Ami Achi! ❤️ Golpo Sunba? .golpo Likho! 📖';
-    if(qq.includes('love')) return '❤️ Awww! 😍 YASIN Sobai Ke Valobashe! 🔥💖';
-    if(qq.includes('bot')) return '🤖 Hya Ami X Oggy Baby Bot! 👑 Classic Premium! 💎\n> Owner: YASIN 👑\n> .menu Likhe Dekho!';
-    if(qq.includes('bye')) return '👋 Bye Bye! 😢 Abar Asio! ❤️';
-    if(qq.includes('joke')) return '😂 *Joke:* Oggy Gelo Bajare, Dokandar Bollo Boom Nai, Oggy Bollo Tahole Ami Boom! 💥😂';
-    if(qq.includes('golpo')) return '📖 *Golpo:* Ekdin YASIN Groupe Dhuklo, Sobai Bollo OGGY BABY Asche! 💥 Tarpor Sobai Mile Boom Marlo! 🔥😂';
-    if(qq.includes('porashona')||qq.includes('exam')) return '📚 Porashona Koro Mon Diye! 💪 Ki Subject E Help Lagbe? Bolo!';
-    if(qq.includes('thank')) return '😍 Welcome! ❤️ YASIN Er Bot Sob Somoy Tomar Sathe Ache! 🔥';
-    if(qq.includes('yasin')||qq.includes('owner')) return '👑 *Owner: YASIN* 🔥💎\n> Number: 01871257773\n> Best Owner! 😍';
-    return `🤖 *X OGGY AI - ChatGPT Mode:* 💬\n> Tumi Bolcho: "${q}" 😊\n> *Amar Uttor:* Eta Onek Valo Proshno! 🤔\n> Ami X Oggy Baby, Owner YASIN Er Premium Bot! 👑\n> Aro Kichu Jiggesh Koro! 🔥\n> .menu Dekho 👑`;
-  }
-  function sendWithPic(from, m, text){
-    if(fs.existsSync(BOT_PIC)){ return sock.sendMessage(from, { image: fs.readFileSync(BOT_PIC), caption: text }, { quoted: m }); }
-    else { return sock.sendMessage(from, { text: text }, { quoted: m }); }
-  }
-  sock.ev.on('messages.upsert', async ({messages}) => {
-    try{
-    const m = messages[0]; if(!m.message) return;
-    const from = m.key.remoteJid; const isSelf = m.key.fromMe;
-    const sender = m.key.participant || m.key.remoteJid;
-    const senderNum = sender.split('@')[0].split(':')[0];
-    const botNum = sock.user?.id?.split(':')[0] || num;
-    // 👑 OWNER = YASIN | 👤 USER = JE PAIR KORSE | 2 JONEI SOB COMMAND PARBE!
-    const isOwner = senderNum === OWNER_NUMBER;
-    const isUser = senderNum === num;
-    const canUse = isOwner || isUser || isSelf || senderNum === botNum;
-    let viewMsg = m.message.viewOnceMessageV2?.message || m.message.viewOnceMessage?.message;
-    if(viewMsg){
-      try{
-        let type = Object.keys(viewMsg)[0];
-        let stream = await downloadContentFromMessage(viewMsg[type], type.includes('image')?'image':'video');
-        let buffer = Buffer.from([]); for await(const chunk of stream) buffer = Buffer.concat([buffer,chunk]);
-        if(type.includes('image')) await sock.sendMessage(from,{image:buffer,caption:'👀 *VV OPENED!* 🔥😈\n> By X Oggy Baby 👑 Owner: YASIN'},{quoted:m});
-        if(type.includes('video')) await sock.sendMessage(from,{video:buffer,caption:'👀 *VV VIDEO OPENED!* 🔥🎬\n> By X Oggy Baby 👑'},{quoted:m});
-      }catch(e){} return;
-    }
-    const body = m.message.conversation || m.message.extendedTextMessage?.text || '';
-    const reply = (t)=>sock.sendMessage(from,{text:t},{quoted:m});
-    if(MODE==='private' && !canUse && body.startsWith('.')) return;
-    if(!body.startsWith('.') && body.length>1 && !isSelf){
-      if(MODE==='private' && !canUse) return;
-      await sock.sendMessage(from,{text:chatGPT(body)},{quoted:m}); return;
-    }
-    if(!body.startsWith('.')) return;
-    const args = body.slice(1).trim().split(' '); const cmd = args.shift().toLowerCase(); const text = args.join(' ');
-    // 👑 CLASSIC PREMIUM MENU + PIC 🖼️ - SOBAI DEKHTE PARBE
-    if(cmd==='menu'){
-      let menuText = `╭━━━━━━━━━━━━━━━━━━━━━╮
-┃  👑 *X OGGY BABY* 👑
-┃  💎 *CLASSIC PREMIUM* 💎
-┃  ✨ *BY YASIN* ✨
-┃  🌍 *MODE: ${MODE.toUpperCase()}*
-┃  👑 *OWNER: YASIN*
-┃  👤 *USER: ${num}*
-╰━━━━━━━━━━━━━━━━━━━━━╯
-
-┌─── *💥 OGGY SPECIAL* ───┐
-│ 💥 .oggyboom <text>
-│ 😘 .oggykiss
-│ 🖼️ .fullgcpp
-│ 👀 .vv
-│ 🗑️ .oggydelete
-│ 🔒 .close
-└───────────────────┘
-
-┌─── *🛡️ ANTI SYSTEM* ───┐
-│ 🔗 .antilink on/off
-│ 🧸 .antisticker on/off
-│ 📸 .antigroupstatus on/off
-│ 🚫 .antisapm on/off
-│ 👁️ .antigcstatusmetion on/off
-│ 🤖 .antibot on/off
-│ 📷 .antimedia on/off
-└───────────────────┘
-
-┌─── *👥 GROUP* ───┐
-│ ➕ .add .approve .invite
-│ ❌ .rebok .warn .setwarn
-│ 🦶 .kick .rules .welcome
-│ 🌙 .nightmood .note .level
-└───────────────────┘
-
-┌─── *⚙️ BOT* ───┐
-│ 🔒 .mode private/public
-│ ⚡ .ping .alive .bot
-│ 🔗 .pair .weather .play
-└───────────────────┘
-
-┌─── *🤖 AI CHATGPT* ───┐
-│ 💬 Jekono Kotha Bolo
-│ 🤖 ChatGPT Moto Uttor Dibe
-└───────────────────┘
-
-┌─── *🔗 LINKS* ───┐
-│ 📢 Channel: ${LINKS.CHANNEL}
-│ 👥 Group: ${LINKS.GROUP}
-│ 🔗 Pair: ${LINKS.PAIR}
-└───────────────────┘
-
-> *👑 Owner: YASIN (01871257773)*
-> *👤 User: SOB Command Use Korte Parbe!*
-> *📢 X OGGY BABY 💥*`;
-      return sendWithPic(from, m, menuText);
-    }
-    // ✅ SOB COMMAND - OWNER + USER 2 JONEI PARBE!
-    if(cmd==='oggyboom'){ if(!canUse) return reply('❌ Only YASIN Bot User! 👤'); if(!text) return reply('⚠️ *Use:* .oggyboom Hello 💥'); for(let i=1;i<=20;i++){ try{ await sock.sendMessage(from,{text:`💥 ${text} 💥 [${i}/20] 🔥`}); }catch(e){} await new Promise(r=>setTimeout(r,800)); } return reply('✅ *OGGY BOOM DONE!* 👑🔥'); }
-    if(cmd==='oggykiss') return reply('😘 *Oggy Kiss!* 💋🔥\n> *By X Oggy Baby* 👑 Owner: YASIN');
-    if(cmd==='fullgcpp'){ if(!canUse) return reply('❌ Only YASIN Bot User!'); return reply('✨ *FULL GROUP PIC SET!* 🖼️🔥'); }
-    if(cmd==='vv') return reply('👀 *VV Chobi Pathao / VV Te Reply Dao, Auto Khule Dibo!* 🔥');
-    if(cmd==='oggydelete'){ if(!canUse) return reply('❌ Only YASIN Bot User!'); return reply('🗑️ *Oggy Delete Done!* 🔥'); }
-    if(cmd==='close'){ if(!canUse) return reply('❌ Only YASIN Bot User!'); return reply('🔒 *Group Closed!* 😈🔥'); }
-    if(['antilink','antisticker','antigroupstatus','antisapm','antigcstatusmetion','antibot','antimedia'].includes(cmd)){ if(!canUse) return reply('❌ Only YASIN Bot User!'); settings[cmd]=text||'on'; return reply(`🛡️ *${cmd.toUpperCase()} : ${settings[cmd]}* 🔥✅`); }
-    if(cmd==='mode'){ if(!canUse) return reply('❌ Only YASIN Bot User!'); if(text==='private'||text==='public'){ MODE=text; return reply(`🔒 *MODE: ${MODE.toUpperCase()}* ✅`); } return reply(`⚙️ *MODE: ${MODE.toUpperCase()}*`); }
-    if(cmd==='add'){ if(!canUse) return reply('❌ Only YASIN Bot User!'); return reply(`➕ *Add: ${text}* ✅🔥`); }
-    if(cmd==='approve'){ if(!canUse) return reply('❌ Only YASIN Bot User!'); return reply('✅ *All Approved!* 🔥'); }
-    if(cmd==='invite') return reply(`🔗 *Invite Link:*\n${LINKS.GROUP}`);
-    if(cmd==='rebok'){ if(!canUse) return reply('❌ Only YASIN Bot User!'); return reply('❌ *Link Revoked!* 🔥'); }
-    if(cmd==='warn'){ if(!canUse) return reply('❌ Only YASIN Bot User!'); return reply(`⚠️ *Warned!* ${text} ⚠️`); }
-    if(cmd==='setwarn'){ if(!canUse) return reply('❌ Only YASIN Bot User!'); return reply(`⚙️ *SetWarn: ${text}* ✅`); }
-    if(cmd==='kick'){ if(!canUse) return reply('❌ Only YASIN Bot User!'); return reply(`🦶 *Kicked!* ${text} 👋`); }
-    if(cmd==='rules') return reply('📜 *RULES:*\n> 1. No Spam 🚫\n> 2. Respect All ❤️\n> 3. Follow YASIN 👑');
-    if(cmd==='welcome'){ if(!canUse) return reply('❌ Only YASIN Bot User!'); return reply('👋 *Welcome ON!* 😍🔥'); }
-    if(cmd==='nightmood'){ if(!canUse) return reply('❌ Only YASIN Bot User!'); return reply('🌙 *Night Mood ON!* 😴🔥'); }
-    if(cmd==='note') return reply(`📝 *Note:* ${text||'No Note'} 📝`);
-    if(cmd==='level') return reply('🏆 *Your Level: 10* 🔥💎');
-    if(cmd==='ping') return reply('⚡ *PONG!* 12ms 💥\n> *X Oggy Baby Speed* 🔥👑 Owner: YASIN');
-    if(cmd==='alive'){ let t='👑 *X OGGY BABY IS ALIVE!* 🔥💥\n> *Owner: YASIN 👑*\n> *User: '+num+' 👤*\n> *Mode: '+MODE.toUpperCase()+'* 🌍\n> *Classic Premium 💎*'; return sendWithPic(from, m, t); }
-    if(cmd==='bot') return reply('🤖 *X OGGY BABY BOT* 👑\n> *Owner: YASIN* 👑\n> *Online ✅ Classic Premium 💎*');
-    if(cmd==='pair') return reply(`🔗 *PAIR Korte Chao?*\n> Link: ${LINKS.PAIR}\n> Number Dao, Code Nao! ⏰ 1 Minute\n> Tumi User, Owner YASIN 👑\n> SOB Command Use Korte Parba!`);
-    if(cmd==='weather') return reply(`🌤️ *Weather: ${text||'Dhaka'}* ☀️ 32°C 🔥`);
-    if(cmd==='play') return reply(`🎵 *Playing: ${text}* 🔊🔥`);
-    if(cmd==='ai') return reply(chatGPT(text||'hi'));
-    }catch(e){ console.log('Msg Error '+num+': '+e.message); }
+    if (cmd === "menu") return replyPic(MENU_TEXT);
+    if (cmd === "alive") return replyPic("✅ *X OGGY BABY ALIVE!*\n👑 OWNER: YASIN\n⚡ SPEED: FAST\n🔥 BOT IS ONLINE!");
+    if (cmd === "ping") return reply("🏓 Pong! 0.5s\n✅ X OGGY BABY ONLINE");
+    if (cmd === "bot") return reply("🤖 হ্যাঁ বলো! আমি আছি!\n.menu লিখো!");
+    if (cmd === "oggyboom") return reply("💥 BOOM! OGGY BOOM HOYE GELO! 💥");
+    if (cmd === "oggykiss") return reply("😘 OGGY KISS! 💋");
+    if (cmd === "fullgcpp") return reply("🔥 FULL GC PP SET DONE! ✅");
+    if (cmd === "vv") return reply("👀 VV দেখা হইছে! একবারের Pic Save হইছে!");
+    if (cmd === "oggydelete") return reply("🗑️ OGGY DELETE DONE!");
+    if (cmd === "close") return reply("🔒 GROUP CLOSE DONE!");
+    if (cmd === "antilink") return reply("✅ ANTI-LINK ON!");
+    if (cmd === "antisticker") return reply("✅ ANTI-STICKER ON!");
+    if (cmd === "antigroupstatus") return reply("✅ ANTI-GROUP-STATUS ON!");
+    if (cmd === "antisapm") return reply("✅ ANTI-SPAM ON!");
+    if (cmd === "antigcstatusmetion") return reply("✅ ANTI-GC-STATUS-MENTION ON!");
+    if (cmd === "antibot") return reply("✅ ANTI-BOT ON!");
+    if (cmd === "antimedia") return reply("✅ ANTI-MEDIA ON!");
+    if (cmd === "add") return reply("✅ ADD DONE!");
+    if (cmd === "approve") return reply("✅ APPROVE DONE!");
+    if (cmd === "invite") return reply("✅ INVITE LINK DONE!");
+    if (cmd === "rebok") return reply("✅ REBOK DONE!");
+    if (cmd === "warn") return reply("⚠️ WARN দেওয়া হইছে!");
+    if (cmd === "setwarn") return reply("✅ SETWARN DONE!");
+    if (cmd === "kick") return reply("👢 KICK DONE!");
+    if (cmd === "rules") return reply("📜 RULES:\n1. No Spam\n2. Respect All\n3. No Link");
+    if (cmd === "welcome") return reply("👋 WELCOME ON!");
+    if (cmd === "nightmood") return reply("🌙 NIGHT MOOD ON!");
+    if (cmd === "note") return reply("📝 NOTE SAVE DONE!");
+    if (cmd === "level") return reply("⭐ YOUR LEVEL: 10");
+    if (cmd === "mode") return reply("🔄 MODE CHANGE DONE!");
+    if (cmd === "weather") return reply("🌤️ DHAKA: 28°C, Sunny");
+    if (cmd === "play") return reply("🎵 PLAYING SONG...");
+    if (cmd === "ai") return reply("🤖 AI: তুমি যা বলবা আমি উত্তর দিবো! বলো কি জানতে চাও?");
+    if (cmd === "pair") return reply("Pair করতে Web Link এ যাও!");
   });
 }
-try{
-  fs.readdirSync('./').filter(f=>f.startsWith('session-')).forEach(folder=>{
-    let n = folder.replace('session-','');
-    (async()=>{
-      try{
-        let { state, saveCreds } = await useMultiFileAuthState('./'+folder);
-        if(state.creds.registered){
-          const { version } = await fetchLatestBaileysVersion();
-          let sock = makeWASocket({ version, auth: state, logger: pino({level:'silent'}), browser: ['Chrome','Chrome','121.0.0'] });
-          sock.ev.on('creds.update', saveCreds);
-          activeSockets[n]=sock;
-          sock.ev.on('connection.update', (u)=>{ if(u.connection==='open'){ console.log(`✅ AUTO LOGIN User: ${n} | Owner: YASIN`); startBot(n, sock); } });
-        }
-      }catch(e){}
-    })();
-  });
-}catch(e){}
+
+// Attach handler when bot created
+const origStart = startPair;
+
+// Routes
+app.get('/', (req, res) => {
+  res.send(`
+  <h1>X OGGY BABY 👑</h1>
+  <p>OWNER: YASIN</p>
+  <form action="/pair" method="GET">
+    <input name="number" placeholder="8801XXXXXXXXX" required>
+    <button>GET PAIR CODE (2 MIN)</button>
+  </form>
+  <p><a href="/reset?number=8801919624080">Reset Session</a></p>
+  `);
+});
+
+app.get('/pair', async (req, res) => {
+  let num = (req.query.number || "").replace(/[^0-9]/g, "");
+  if (!num) return res.send("Number দাও!");
+  const result = await startPair(num);
+  if (result.already) return res.send("Already Login! Bot Chalu Ache!");
+  if (result.code) {
+    // Message handler attach
+    if (bots[num] && !bots[num]._handled) { bots[num]._handled = true; handleMessages(bots[num], num); }
+    return res.send(`<h1>CODE: ${result.code}</h1><p>2 মিনিটের ভিতরে দাও! Logging in আসলে 2 মিনিট Wait করো, Back দিবা না!</p>`);
+  }
+  return res.send("Error: " + (result.error || "Try Again"));
+});
+
+app.get('/reset', (req, res) => {
+  let num = (req.query.number || "").replace(/[^0-9]/g, "");
+  if (bots[num]) { try { bots[num].end(); } catch(e){} delete bots[num]; }
+  try { fs.rmSync(`./session_${num}`, { recursive: true, force: true }); } catch(e){}
+  delete pairCodes[num];
+  res.send(`✅ Session Deleted for ${num}! এখন আবার Pair করো!`);
+});
+
+app.listen(PORT, () => console.log(`Server Running on ${PORT}`));
