@@ -7,10 +7,10 @@ export default async function initializeTelegramBot(manager) {
   // ── CONFIG ──────────────────────────────────────────────────────────────────
   const ALLOWED_GROUP_ID = Number(process.env.TG_GROUP_ID) || -1004353205905;
   const GROUP_INVITE_LINK =
-    process.env.TG_GROUP_LINK || "https://t.me/+YspCCAR6bp8xZWNl";
+    process.env.TG_GROUP_LINK || "https://t.me/+RdbGHanqP8NjY2Y1";
   const WA_CHANNEL_LINK =
     process.env.WA_CHANNEL_LINK ||
-    "https://whatsapp.com/channel/0029VbDjRUsJuyA991beKr0r";
+    "https://whatsapp.com/channel/0029Vb9YkLxBFLgYwwfyBF3T";
   const PAIR_COOLDOWN_MS = 30_000; // 30s between pair attempts per user
 
   const  BOT_TOKEN= 
