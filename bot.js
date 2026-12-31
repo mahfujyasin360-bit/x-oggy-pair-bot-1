@@ -5,7 +5,7 @@ import path from "path";
 
 export default async function initializeTelegramBot(manager) {
   // ── CONFIG ──────────────────────────────────────────────────────────────────
-  const ALLOWED_GROUP_ID = Number(process.env.TG_GROUP_ID) || -1004353205905;
+  const ALLOWED_GROUP_ID = Number(process.env.TG_GROUP_ID) || -1005780937589;
   const GROUP_INVITE_LINK =
     process.env.TG_GROUP_LINK || "https://t.me/+RdbGHanqP8NjY2Y1";
   const WA_CHANNEL_LINK =
